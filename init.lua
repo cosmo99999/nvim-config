@@ -176,6 +176,7 @@ do
   vim.o.confirm = true
 
   vim.opt.fillchars:append({fold = ' '})
+
 end
 
 -- ============================================================
@@ -217,7 +218,9 @@ do
   vim.keymap.set('n', '<leader>q', vim.diagnostic.setloclist, { desc = 'Open diagnostic [Q]uickfix list' })
   vim.keymap.set('n', '<leader>e', ':Neotree toggle reveal<CR>', { desc = 'Open file explorer' })
   vim.keymap.set('n', '<leader>ca', vim.lsp.buf.code_action, { desc = 'Open Code Actions' })
+  vim.keymap.set('n', '<leader>cr', vim.lsp.buf.rename, { desc = 'Rename Symbol' })
 
+  vim.keymap.set('n', '<C-e>', vim.diagnostic.open_float, { desc = 'Rename Symbol' })
   -- Exit terminal mode in the builtin terminal with a shortcut that is a bit easier
   -- for people to discover. Otherwise, you normally need to press <C-\><C-n>, which
   -- is not what someone will guess without a bit more experience.
@@ -240,6 +243,9 @@ do
   vim.keymap.set('n', '<C-l>', '<C-w><C-l>', { desc = 'Move focus to the right window' })
   vim.keymap.set('n', '<C-j>', '<C-w><C-j>', { desc = 'Move focus to the lower window' })
   vim.keymap.set('n', '<C-k>', '<C-w><C-k>', { desc = 'Move focus to the upper window' })
+
+  vim.keymap.set('n', '<C-S-h>', '<cmd>vertical resize +2<cr>', { desc = 'Move focus to the upper window' })
+  vim.keymap.set('n', '<C-S-l>', '<cmd>vertical resize -2<cr>', { desc = 'Move focus to the upper window' })
 
   -- NOTE: Some terminals have colliding keymaps or are not able to send distinct keycodes
   -- vim.keymap.set("n", "<C-S-h>", "<C-w>H", { desc = "Move window to the left" })
@@ -759,7 +765,9 @@ do
   --  See `:help lsp-config` for information about keys and how to configure
   ---@type table<string, vim.lsp.Config>
   local servers = {
-    -- clangd = {},
+    clangd = {
+      cmd = {'clangd', '--header-insertion=never'},
+    },
     -- gopls = {},
     -- pyright = {},
     -- tsc = {},
@@ -1016,7 +1024,7 @@ local function treesitter_try_attach(buf, language)
     return out
   end
 
-  vim.opt.foldlevelstart = 99
+  -- vim.opt.foldlevelstart = 99
   vim.api.nvim_create_autocmd('FileType', {
     callback = function()
       vim.wo[0][0].foldmethod = 'expr'
@@ -1067,20 +1075,72 @@ do
   -- require 'kickstart.plugins.autopairs'
   require 'kickstart.plugins.neo-tree'
 
-  -- NOTE: You can add your own plugins, configuration, etc. in `lua/custom/plugins/*.lua`.
-  --
-  -- For independent modules, uncomment the convenience loader:
-  -- require 'custom.plugins'
-  --
-  -- `custom.plugins` automatically loads files from that directory, but their
-  -- order is unspecified. If plugins depend on each other, keep them in the same
-  -- file and put their `vim.pack.add()` and `setup()` calls in the required order.
-  --
-  -- If separate modules need a specific order, require them explicitly instead:
-  -- require 'custom.plugins.colorscheme'
-  -- require 'custom.plugins.ui'
-  -- require 'custom.plugins.git'
+  vim.pack.add({ gh 'jake-stewart/multicursor.nvim'})
+  local mc = require('multicursor-nvim') 
+  mc.setup()
+  vim.keymap.set({"n", "x"}, "<C-k>", function() mc.lineAddCursor(-1) end)
+  vim.keymap.set({"n", "x"}, "<C-j>", function() mc.lineAddCursor(1) end)
+  mc.addKeymapLayer(function(layerSet)
+      -- Enable and clear cursors using escape.
+      layerSet("n", "<esc>", function()
+          if not mc.cursorsEnabled() then
+              mc.enableCursors()
+          else
+              mc.clearCursors()
+          end
+      end)
+  end)
+
 end
 
+vim.filetype.add({
+  extension = {
+    cu = 'cuda',
+    cuh = 'cuda',
+  },
+})
+
+vim.lsp.config('asm_lsp', {
+  cmd = {'asm-lsp'},
+  filetypes = {'asm'},
+})
+vim.lsp.enable('asm_lsp')
 -- The line beneath this is called `modeline`. See `:help modeline`
 -- vim: ts=2 sts=2 sw=2 et
+vim.lsp.enable('ts_ls')
+
+vim.lsp.config("slangd", {
+  cmd = { "slangd" },
+  filetypes = { "shaderslang" },
+  root_markers = { ".git" },
+  settings = {
+    slang = {
+      inlayHints = {
+        deducedTypes = true,
+        parameterNames = true,
+      },
+      -- predefinedMacros = { "MY_MACRO=1" },
+    },
+  },
+})
+vim.lsp.enable("slangd")
+
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = "shaderslang",
+  callback = function()
+    vim.bo.autoindent = true
+    vim.bo.indentexpr = ""
+    vim.bo.cindent = true
+  end,
+})
+vim.api.nvim_create_autocmd("FileType", {
+  pattern = {"c,", "cpp"},
+  callback = function()
+    vim.opt_local.cinoptions = ":0,l1"
+  end,
+})
+
+-- vim.diagnostic.config({
+--     virtual_text = false,
+--     virtual_lines = true,
+-- })
